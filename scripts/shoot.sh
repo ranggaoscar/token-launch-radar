@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Renders the three dashboard screenshots from out/dashboard with headless Chrome, offline, at 1440x900.
-# Each view is a URL hash, so the shots are reproducible: board, one protocol's detail, a filtered board.
+# Renders the four dashboard screenshots from $OUT/dashboard (default out/) with headless Chrome, offline, at 1440x900.
+# Each view is a URL hash, so the shots are reproducible: board, a protocol's detail, a filtered board, the evidence.
 #   usage: scripts/shoot.sh [chrome-binary] [detail-slug]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 CHROME="${1:-${CHROME:-google-chrome}}"
-SLUG="${2:-extended-perps}"
-PAGE="$(pwd)/out/dashboard/index.html"
+SLUG="${2:-vesu}"
+OUT="${OUT:-$(pwd)/out}"   # the directory main.ts wrote
+PAGE="$OUT/dashboard/index.html"
 command -v cygpath >/dev/null && PAGE="$(cygpath -m "$PAGE")"
 URL="file:///${PAGE#/}"; URL="${URL// /%20}"
 PROFILE="$(mktemp -d)"
@@ -19,7 +20,7 @@ shot() { # name hash
 mkdir -p screenshots
 shot 1-board.png "tab=board"
 shot 2-detail.png "p=$SLUG"
-shot 3-filtered.png "fam=Lending&sort=priority_score&dir=desc"
-shot 4-comps.png "tab=comps"
+shot 3-filtered.png "verdict=Farm&sort=net&dir=desc"
+shot 4-evidence.png "tab=evidence"
 rm -rf "$PROFILE"
 ls -l screenshots

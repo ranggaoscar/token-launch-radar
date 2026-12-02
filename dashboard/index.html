@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Token Launch Radar: pre-token protocols ranked by implied value</title>
+<title>Token Launch Radar: pre-token protocols valued from their own record</title>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -14,29 +14,41 @@
   </div>
   <nav class="tabs" id="tabs">
     <button data-tab="board">Board</button>
+    <button data-tab="evidence">Evidence</button>
     <button data-tab="comps">Traded comps</button>
     <button data-tab="excluded">Set aside</button>
-    <button data-tab="method">Methodology</button>
+    <button data-tab="method">Method</button>
   </nav>
 </header>
 <main>
-  <section class="kpis" id="kpis"></section>
+  <div id="top-board">
+    <section class="kpis" id="kpis"></section>
+    <section class="ledger" id="ledger"></section>
+  </div>
   <section id="view-board" class="view">
     <div class="filters">
-      <input id="q" type="search" placeholder="Search protocol, category, chain" aria-label="Search">
-      <div class="chips" id="fams"></div>
+      <div class="seg" id="tier"></div>
+      <div class="seg" id="verdict"></div>
+      <input id="q" type="search" placeholder="Search name, category, chain" aria-label="Search">
+      <select id="fam" aria-label="Family"></select>
       <select id="chain" aria-label="Chain"></select>
-      <label class="tog"><input type="checkbox" id="watch"> Watchlist only</label>
-      <label class="tog"><input type="checkbox" id="early"> Below floor (early)</label>
+      <button id="reset" class="btn">Reset</button>
       <span class="count" id="count"></span>
+    </div>
+    <div class="filters sliders">
+      <label>Deposit <input id="dep" type="range" min="500" max="50000" step="500"><output id="depv"></output></label>
+      <label>Drop share <input id="share" type="range" min="2" max="15" step="1"><output id="sharev"></output></label>
+      <label>Horizon <input id="wk" type="range" min="4" max="52" step="4"><output id="wkv"></output></label>
+      <span class="dim">verdicts and net recompute live; the rank never moves</span>
     </div>
     <div class="tablewrap"><table id="board"><thead></thead><tbody></tbody></table></div>
   </section>
+  <section id="view-evidence" class="view"></section>
   <section id="view-comps" class="view"></section>
   <section id="view-excluded" class="view"></section>
   <section id="view-method" class="view"></section>
 </main>
-<aside class="drawer" id="drawer" aria-hidden="true"></aside>
+<aside class="drawer" id="drawer"></aside>
 <div class="scrim" id="scrim"></div>
 <script src="../data.js"></script>
 <script src="model.js"></script>

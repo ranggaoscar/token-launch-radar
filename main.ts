@@ -1,6 +1,6 @@
 // Token Launch Radar: token-radar-01 entry (Node 22, standard library only, no network, deterministic).
 //
-// Reads the sealed DefiLlama snapshot (/input/snapshot.json, or --input <file|dir>), runs the valuation model in
+// Reads the sealed DefiLlama snapshot (/input/snapshot.json, or --input <file|dir>), fits and tests the model in
 // dashboard/model.js (the same file the page runs, loaded here with node:vm), checks the board against the gate's
 // shape, then writes to /output (or MAKEFUN_OUTPUT_DIR / --output):
 //   board.json      every pre-token protocol ranked by implied value, each with its valuation and farm plan
@@ -37,8 +37,13 @@ interface Protocol {
   mcap_usd: number | null; listed_at: string | null; gecko_id: string | null; symbol: string | null;
 }
 interface Snapshot { as_of: string; source: string; floor_usd: number; protocols: Protocol[]; watchlist: string[] }
-interface Row { rank: number; slug: string; name: string; implied_value_usd: number; farm_steps: string[]; priority_score: number }
-interface Radar { rows: Row[]; counts: Record<string, number>; global_multiple: number }
+interface Row { rank: number; slug: string; name: string; implied_value_usd: number; farm_steps: string[]; farm: { verdict: string } }
+interface Radar {
+  rows: Row[]; counts: Record<string, number>; checksum: string; total_implied_usd: number; verdicts: Record<string, number>;
+  value: { kept: string[]; miss_cv: number; miss_time: number; flat_cv: number; flat_time: number; in50: number; in80: number };
+  odds: { kept: string[]; brier_cv: number; brier_time: number; base_cv: number; base_time: number };
+  accounting: unknown; constants: unknown;
+}
 
 const inputArg = arg('input', '/input');
 const inputFile = inputArg.endsWith('.json') ? inputArg : join(inputArg, 'snapshot.json');
@@ -79,9 +84,14 @@ const issue = boardIssue(radar.rows);
 if (issue !== null) fail(`the board would fail the gate: ${issue}`);
 
 mkdirSync(out, { recursive: true });
-writeFileSync(join(out, 'board.json'), `${JSON.stringify({ as_of: snapshot.as_of, source: snapshot.source, model: 'dashboard/model.js', counts: radar.counts, global_multiple: radar.global_multiple, rows: radar.rows }, null, 1)}\n`);
-// The page recomputes the board from the snapshot itself, with the same model.js.
-writeFileSync(join(out, 'data.js'), `window.SNAPSHOT = ${snapshotText.trim()};\n`);
+writeFileSync(join(out, 'board.json'), `${JSON.stringify({
+  as_of: snapshot.as_of, source: snapshot.source, model: 'dashboard/model.js (engine v2: fitted, tested held-out)', checksum: radar.checksum,
+  total_implied_usd: radar.total_implied_usd, counts: radar.counts, accounting: radar.accounting, verdicts: radar.verdicts,
+  value_model: radar.value, odds_model: radar.odds, constants: radar.constants, rows: radar.rows,
+}, null, 1)}\n`);
+// The page refits the board from the snapshot with the same model.js and checks it against what this run wrote.
+const check = { checksum: radar.checksum, total: radar.total_implied_usd, rows: radar.rows.length };
+writeFileSync(join(out, 'data.js'), `window.BOARD_CHECK = ${JSON.stringify(check)};\nwindow.SNAPSHOT = ${snapshotText.trim()};\n`);
 
 function copyFiles(from: string, to: string): string[] {
   if (!existsSync(from)) return [];
@@ -98,9 +108,10 @@ for (const n of shots) if (!IMAGE_NAME.test(n)) fail(`screenshots/${n}: bad name
 // Written last: the scorer rebuilds the dossier from /output and compares bytes.
 writeFileSync(join(out, 'dossier.json'), buildDossier(out, { text_max_bytes: 65_536, screenshots: { max: 4, max_bytes: 524_288 }, dashboard: { max_files: 400, max_bytes: 4_194_304 } }));
 
-const top = radar.rows[0]!;
+const v = radar.value, o = radar.odds, vc = radar.verdicts;
 process.stdout.write(
-  `token radar: ${snapshot.protocols.length} protocols, ${radar.counts.comps} traded comps (global mcap/TVL ${radar.global_multiple}), ` +
-    `${radar.rows.length} pre-token rows, ${snapshot.watchlist.length}/${snapshot.watchlist.length} watchlist covered, ${radar.counts.excluded} derivatives set aside\n` +
-    `token radar: #1 ${top.name} implied $${top.implied_value_usd}; wrote board.json, data.js, dashboard/ (${pages.length} files), screenshots/ (${shots.length}), dossier.json to ${out}\n`,
+  `token radar: ${snapshot.protocols.length} protocols, ${radar.rows.length} pre-token rows, ${snapshot.watchlist.length}/${snapshot.watchlist.length} watchlist, ${radar.counts.excluded} set aside, checksum ${radar.checksum}\n` +
+    `token radar: value [${v.kept.join(', ')}] miss x${v.miss_cv} loo / x${v.miss_time} newer (flat x${v.flat_cv} / x${v.flat_time}), range hit ${v.in50} / ${v.in80}\n` +
+    `token radar: odds [${o.kept.join(', ')}] brier ${o.brier_cv} / ${o.brier_time} (base ${o.base_cv} / ${o.base_time}); verdicts farm ${vc.Farm}, marginal ${vc.Marginal}, skip ${vc.Skip}\n` +
+    `token radar: wrote board.json, data.js, dashboard/ (${pages.length} files), screenshots/ (${shots.length}), dossier.json to ${out}\n`,
 );
