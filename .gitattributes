@@ -1,0 +1,3 @@
+# The dossier is compared byte for byte: keep every text file LF on every checkout, Windows included.
+* text=auto eol=lf
+*.png binary
